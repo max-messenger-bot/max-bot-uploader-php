@@ -10,6 +10,7 @@ use MaxMessenger\Uploader\Content\StringContent;
 use MaxMessenger\Uploader\Contract\ContentInterface;
 use MaxMessenger\Uploader\Contract\MaxUploaderHttpClientInterface;
 use MaxMessenger\Uploader\Exception\StreamException;
+use MaxMessenger\Uploader\HttpClient\MaxUploaderHttpClient;
 use MaxMessenger\Uploader\MaxMultipartFormUploader;
 use MaxMessenger\Uploader\MaxUploader;
 use MaxMessenger\Uploader\Tests\Support\Fake\FakeMaxHttpClient;
@@ -40,6 +41,32 @@ final class BaseUploaderTest extends Unit
                 self::assertSame('file-token', $uploader->uploadFile($content));
                 self::assertCount(1, $apiClient->posts);
             }
+        }
+    }
+
+    public function testCreatesDefaultUploadClient(): void
+    {
+        $uploader = new MaxUploader(new MaxApiClient('test-token'));
+
+        self::assertInstanceOf(MaxUploaderHttpClient::class, $uploader->getMaxUploaderHttpClient());
+    }
+
+    public function testRejectsEmptyContentBeforeRequestingEndpoint(): void
+    {
+        $apiClient = new FakeMaxHttpClient();
+        $uploadClient = $this->createMock(MaxUploaderHttpClientInterface::class);
+        $uploadClient->expects(self::never())->method('postResumableUpload');
+        $uploader = new MaxUploader(new MaxApiClient('test-token', httpClient: $apiClient), $uploadClient);
+        $content = $this->createMock(ContentInterface::class);
+        $content->method('getSize')->willReturn(0);
+
+        try {
+            $uploader->uploadFile($content);
+            self::fail('Empty content was accepted.');
+        } catch (StreamException $e) {
+            self::assertSame('Cannot upload empty file.', $e->getMessage());
+            self::assertSame([], $apiClient->posts);
+            self::assertSame(0, $uploader->getLastUploadAttempts());
         }
     }
 

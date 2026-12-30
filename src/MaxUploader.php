@@ -173,7 +173,7 @@ final class MaxUploader extends BaseUploader
             $this->lastFragmentOffset += $fragmentLength;
         } while ($this->lastFragmentOffset < $contentSize);
 
-        /** @var (T is true ? array : ResumableUploadInfo) $data Psalm теряет условный тип после проверки диапазона. */
+        /** @var (T is true ? array : non-empty-string) */
         return $json ? $data : $token;
     }
 

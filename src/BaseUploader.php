@@ -396,6 +396,7 @@ abstract class BaseUploader
 
     private function validateContent(ContentInterface $content): void
     {
+        /** @psalm-suppress DocblockTypeContradiction */
         if ($content->getSize() < 1) {
             throw new StreamException('Cannot upload empty file.');
         }

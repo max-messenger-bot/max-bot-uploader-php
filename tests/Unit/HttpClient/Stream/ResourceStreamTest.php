@@ -21,6 +21,30 @@ final class ResourceStreamTest extends Unit
      */
     private $resource = null;
 
+    public function testFailedReadThrowsException(): void
+    {
+        $resource = fopen('php://output', 'wb');
+        self::assertNotFalse($resource);
+        $this->resource = $resource;
+
+        $stream = new ResourceStream($resource, false, 0, 1);
+
+        $this->expectException(StreamException::class);
+        $this->expectExceptionMessage('Failed to read the stream.');
+        $stream->read(1);
+    }
+
+    public function testFailedSeekThrowsException(): void
+    {
+        $resource = fopen('php://output', 'wb');
+        self::assertNotFalse($resource);
+        $this->resource = $resource;
+
+        $this->expectException(StreamException::class);
+        $this->expectExceptionMessage('Failed to seek the stream.');
+        new ResourceStream($resource, true, 0, 1);
+    }
+
     public function testNonSeekableAtOffsetReads(): void
     {
         $resource = $this->createResource('0123456789');

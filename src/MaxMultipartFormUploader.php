@@ -56,13 +56,13 @@ final class MaxMultipartFormUploader extends BaseUploader
                 $this->lowSpeedTime,
                 $json,
             );
-            /** @var (T is true ? array : null) $data Psalm теряет условный тип при передаче T. */
         } catch (RuntimeException $e) {
             $canRetry = $stream->isSeekable() || $stream->tell() === 0;
 
             throw $e;
         }
 
+        /** @var (T is true ? array : non-empty-string) */
         return $json ? $data : $token;
     }
 }

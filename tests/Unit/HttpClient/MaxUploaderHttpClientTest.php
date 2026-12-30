@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MaxMessenger\Uploader\Tests\Unit\HttpClient;
 
 use Codeception\Test\Unit;
+use MaxMessenger\Bot\Contract\Http\StreamInterface;
 use MaxMessenger\Bot\HttpClient\Exception\HttpResponse\Http\BadRequestException;
 use MaxMessenger\Bot\HttpClient\Exception\HttpResponse\Http\OkException;
 use MaxMessenger\Bot\HttpClient\Exception\HttpResponse\JsonDecodeException;
@@ -169,12 +170,36 @@ final class MaxUploaderHttpClientTest extends Unit
         self::assertSame([], $this->httpClient->requests[0]->getHeaders());
     }
 
+    public function testPostMultipartFormRawRejectsJsonScalarWithoutAnApiError(): void
+    {
+        $client = $this->createClient([new HttpResponse(200, 'text/plain', '"upload-token"')]);
+
+        try {
+            $this->postMultipartForm($client, false);
+            self::fail('Expected an unknown response error.');
+        } catch (UnknownResponseErrorException $exception) {
+            self::assertNull($exception->getError());
+            self::assertSame('"upload-token"', $exception->getResponse()->getBody());
+        }
+    }
+
     public function testPostMultipartFormUnexpectedContentTypeThrowsException(): void
     {
         $client = $this->createClient([new HttpResponse(200, 'text/html', '{}')]);
 
         $this->expectException(UnexpectedContentTypeException::class);
         $this->postMultipartForm($client, true);
+    }
+
+    public function testPostResumableUploadEmptyFragmentThrowsException(): void
+    {
+        $client = $this->createClient();
+        $stream = $this->createMock(StreamInterface::class);
+        $stream->method('getSize')->willReturn(0);
+
+        $this->expectException(StreamLogicException::class);
+        $this->expectExceptionMessage('The fragment length cannot be less than 1.');
+        $client->postResumableUpload(self::URL, $stream, 'a.txt', 'text/plain', 3, 0, 0, null, null, false);
     }
 
     public function testPostResumableUploadEmptySizeThrowsException(): void

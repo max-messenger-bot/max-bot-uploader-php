@@ -14,7 +14,6 @@ use function fseek;
 use function fstat;
 use function ftell;
 use function get_resource_type;
-use function is_int;
 use function is_resource;
 use function str_contains;
 use function str_starts_with;
@@ -54,7 +53,7 @@ abstract class BaseStreamContent extends BaseContent
         if (!str_starts_with($mode, 'r') && !str_contains($mode, '+')) {
             throw new StreamException('Stream must be readable.');
         }
-        $this->seekable = $meta['seekable'] ?? false;
+        $this->seekable = $meta['seekable'];
 
         parent::__construct($postName, $size ?? $this->extractResourceSize());
     }
@@ -98,8 +97,8 @@ abstract class BaseStreamContent extends BaseContent
         }
 
         $stat = @fstat($this->resource);
-        if ($stat !== false && is_int($size = $stat['size'] ?? null)) {
-            return $size;
+        if ($stat !== false) {
+            return $stat['size'];
         }
 
         if (@fseek($this->resource, 0, SEEK_END) !== 0) {

@@ -16,6 +16,7 @@ use MaxMessenger\Uploader\DTO\Progress;
 use MaxMessenger\Uploader\DTO\UploadEventType;
 use MaxMessenger\Uploader\Exception\UnexpectedUploadRangeException;
 use MaxMessenger\Uploader\Exception\UnknownResponseErrorException;
+use MaxMessenger\Uploader\Exception\UnknownResponseFormatException;
 use MaxMessenger\Uploader\Exception\UploadEndpointException;
 use MaxMessenger\Uploader\HttpClient\MaxUploaderHttpClient;
 use MaxMessenger\Uploader\MaxUploader;
@@ -26,6 +27,7 @@ use MaxMessenger\Uploader\Tests\Support\Fake\FakeMaxHttpClient;
 use function array_map;
 use function end;
 use function fclose;
+use function file_get_contents;
 use function proc_close;
 use function proc_open;
 use function str_repeat;
@@ -270,6 +272,20 @@ final class MaxUploaderTest extends Unit
         self::assertTrue($uploader->startFromBeginning);
     }
 
+    public function testResumesLastByteOfCompletedUploadToRetrieveFileDetails(): void
+    {
+        $uploader = $this->createUploader([
+            new HttpResponse(200, 'text/plain', '0-149999/150000'),
+            new HttpResponse(200, self::JSON, '{"fileId":3,"token":"file-token"}'),
+        ])->setUploadEndpoint(UploadEndpoint::newFromData(self::ENDPOINT), false);
+
+        $file = $uploader->uploadFileEx($this->createContent());
+
+        self::assertSame(3, $file->getFileId());
+        self::assertSame('file-token', $file->getToken());
+        self::assertSame(['bytes 149999-149999/150000'], $this->contentRanges());
+    }
+
     public function testResumesWhenAllBytesLoaded(): void
     {
         $uploader = $this->createUploader([
@@ -334,6 +350,27 @@ final class MaxUploaderTest extends Unit
             ],
             $this->contentRanges(),
         );
+    }
+
+    public function testRetriesAfterTimeoutOnUnavailableEndpoint(): void
+    {
+        $uploader = $this->createUploader([
+            new HttpResponse(201, 'text/plain', '0-65535/150000'),
+            FakeHttpClient::timeout(),
+            new HttpResponse(410),
+            new HttpResponse(201, 'text/plain', '0-65535/150000'),
+            new HttpResponse(201, 'text/plain', '0-131071/150000'),
+            new HttpResponse(200, 'text/plain', '0-149999/150000'),
+        ], [
+            self::ENDPOINT,
+            ['url' => 'https://upload.test/replacement', 'token' => 'replacement-token'],
+        ]);
+        $uploader->setFragmentLength(65536);
+
+        self::assertSame('replacement-token', $uploader->uploadVideo($this->createContent()));
+        self::assertCount(2, $this->apiHttpClient->posts);
+        self::assertSame('https://upload.test/replacement', $this->httpClient->requests[3]->getUrl());
+        self::assertSame('bytes 0-65535/150000', $this->contentRanges()[2]);
     }
 
     public function testRetriesAfterTimeoutWithResume(): void
@@ -560,6 +597,16 @@ final class MaxUploaderTest extends Unit
         self::assertSame(self::JSON, $this->httpClient->requests[0]->getHeaders()['Accept']);
     }
 
+    public function testUploadFileFromPath(): void
+    {
+        $uploader = $this->createUploader([
+            new HttpResponse(200, self::JSON, '{"fileId":3,"token":"file-token"}'),
+        ]);
+
+        self::assertSame('file-token', $uploader->uploadFile(__FILE__));
+        self::assertSame(file_get_contents(__FILE__), $this->httpClient->bodies[0]);
+    }
+
     public function testUploadImage(): void
     {
         $uploader = $this->createUploader([
@@ -567,6 +614,16 @@ final class MaxUploaderTest extends Unit
         ]);
 
         self::assertSame('image-token', $uploader->uploadImage(new StringContent('image', 'a.png')));
+    }
+
+    public function testUploadImageRejectsZeroToken(): void
+    {
+        $uploader = $this->createUploader([
+            new HttpResponse(200, self::JSON, '{"photos":{"a":{"token":"0"}}}'),
+        ]);
+
+        $this->expectException(UnknownResponseFormatException::class);
+        $uploader->uploadImage(new StringContent('image', 'a.png'));
     }
 
     public function testUploadRangeWithDifferentTotalThrowsException(): void

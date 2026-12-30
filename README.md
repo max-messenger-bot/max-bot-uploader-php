@@ -3,6 +3,7 @@
 [![Latest Version](https://img.shields.io/packagist/v/max-messenger-bot/max-bot-uploader-php)](https://packagist.org/packages/max-messenger-bot/max-bot-uploader-php)
 [![PHP Version](https://img.shields.io/packagist/dependency-v/max-messenger-bot/max-bot-uploader-php/php)](https://packagist.org/packages/max-messenger-bot/max-bot-uploader-php)
 [![CI](https://github.com/max-messenger-bot/max-bot-uploader-php/actions/workflows/ci.yml/badge.svg)](https://github.com/max-messenger-bot/max-bot-uploader-php/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/max-messenger-bot/max-bot-uploader-php/branch/main/graph/badge.svg)](https://codecov.io/gh/max-messenger-bot/max-bot-uploader-php)
 [![License](https://img.shields.io/packagist/l/max-messenger-bot/max-bot-uploader-php)](LICENSE)
 
 <img src="docs/images/bot-icon.webp" align="left">

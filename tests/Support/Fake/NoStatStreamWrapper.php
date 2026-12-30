@@ -26,7 +26,8 @@ final class NoStatStreamWrapper
      * @var resource|null
      */
     public $context;
-
+    private bool $failEndSeek = false;
+    private bool $failTell = false;
     private int $position = 0;
 
     public function stream_eof(): bool
@@ -39,6 +40,9 @@ final class NoStatStreamWrapper
      */
     public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
     {
+        $this->failEndSeek = $path === 'maxuploadertest://failed-end-seek';
+        $this->failTell = $path === 'maxuploadertest://failed-tell';
+
         return true;
     }
 
@@ -52,6 +56,10 @@ final class NoStatStreamWrapper
 
     public function stream_seek(int $offset, int $whence): bool
     {
+        if ($whence === SEEK_END && $this->failEndSeek) {
+            return false;
+        }
+
         $position = match ($whence) {
             SEEK_SET => $offset,
             SEEK_CUR => $this->position + $offset,
@@ -68,6 +76,6 @@ final class NoStatStreamWrapper
 
     public function stream_tell(): int
     {
-        return $this->position;
+        return $this->failTell ? -1 : $this->position;
     }
 }

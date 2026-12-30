@@ -29,6 +29,7 @@ use function preg_match;
 use function rawurlencode;
 use function sprintf;
 use function str_starts_with;
+use function trim;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -85,7 +86,7 @@ final readonly class MaxUploaderHttpClient implements MaxUploaderHttpClientInter
             return self::parseJsonResponse($request, $response);
         }
 
-        if ($response->getBody() !== '<retval>1</retval>') {
+        if (trim($response->getBody()) !== '<retval>1</retval>') {
             throw new UnknownResponseErrorException($request, $response, self::parseError($response));
         }
 
@@ -134,7 +135,6 @@ final readonly class MaxUploaderHttpClient implements MaxUploaderHttpClientInter
             $lowSpeedTime,
         );
 
-        /** @psalm-suppress RedundantConditionGivenDocblockType */
         $response = $this->uploaderRequest($request, $offset + $length >= $size ? 200 : 201);
 
         if ($expectJsonResponse) {

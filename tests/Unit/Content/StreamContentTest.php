@@ -190,6 +190,38 @@ final class StreamContentTest extends Unit
         self::assertSame('0123', $second->getContents());
     }
 
+    public function testSeekableStreamWithoutStatReportsFailedEndSeek(): void
+    {
+        self::assertTrue(stream_wrapper_register('maxuploadertest', NoStatStreamWrapper::class));
+        try {
+            $resource = fopen('maxuploadertest://failed-end-seek', 'rb');
+            self::assertNotFalse($resource);
+            $this->resource = $resource;
+
+            $this->expectException(StreamException::class);
+            $this->expectExceptionMessage('Failed to get stream size (fseek).');
+            new StreamContent($resource, 'a.bin');
+        } finally {
+            self::assertTrue(stream_wrapper_unregister('maxuploadertest'));
+        }
+    }
+
+    public function testSeekableStreamWithoutStatReportsFailedTell(): void
+    {
+        self::assertTrue(stream_wrapper_register('maxuploadertest', NoStatStreamWrapper::class));
+        try {
+            $resource = fopen('maxuploadertest://failed-tell', 'rb');
+            self::assertNotFalse($resource);
+            $this->resource = $resource;
+
+            $this->expectException(StreamException::class);
+            $this->expectExceptionMessage('Failed to get stream size (ftell).');
+            new StreamContent($resource, 'a.bin');
+        } finally {
+            self::assertTrue(stream_wrapper_unregister('maxuploadertest'));
+        }
+    }
+
     public function testSeekableStreamWithoutStatUsesSeekToDetermineSize(): void
     {
         self::assertTrue(stream_wrapper_register('maxuploadertest', NoStatStreamWrapper::class));
